@@ -14,7 +14,7 @@ export { list, low } from './widgets.ts';
 export default definePlugin({
   id: 'batteries',
   name: L('Batteries', 'Baterías', 'Akkus', '电池', '電池'),
-  version: '0.1.0',
+  version: '0.1.1',
   description: L(
     'The battery of your gadgets on the panel: Bluetooth headphones, mouse, keyboard, game controller, the laptop and the phone, with a warning before one runs out.',
     'La batería de tus cacharros en el panel: auriculares Bluetooth, ratón, teclado, mando, el portátil y el móvil, con un aviso antes de que uno se quede sin batería.',
@@ -35,7 +35,7 @@ export default definePlugin({
     files: ['/sys/class/power_supply'],
     devices: ['upower', 'bluetooth', 'kdeconnect'],
   },
-  resources: { memoryMb: 10, cpu: 'low' },
+  resources: { memoryMb: 25, cpu: 'low' },
   widgets: WIDGETS,
   sources: [devicesSource],
 });

@@ -1,6 +1,6 @@
 {
   "name": "kiosko-plugin-batteries",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The battery of your gadgets on a small USB LCD panel: Bluetooth headphones, mouse, keyboard, game controller, the laptop and the phone, with a warning before one runs out.",
   "type": "module",
   "license": "MIT",
