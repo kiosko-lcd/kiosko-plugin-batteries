@@ -9,7 +9,7 @@
     "zh-Hans": "电池",
     "zh-Hant": "電池"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": {
     "en": "The battery of your gadgets on the panel: Bluetooth headphones, mouse, keyboard, game controller, the laptop and the phone, with a warning before one runs out.",
     "es": "La batería de tus cacharros en el panel: auriculares Bluetooth, ratón, teclado, mando, el portátil y el móvil, con un aviso antes de que uno se quede sin batería.",
@@ -429,7 +429,7 @@
     "docs": "https://github.com/kiosko-lcd/kiosko-plugin-batteries#readme"
   },
   "resources": {
-    "memoryMb": 10,
+    "memoryMb": 25,
     "cpu": "low"
   }
 }
