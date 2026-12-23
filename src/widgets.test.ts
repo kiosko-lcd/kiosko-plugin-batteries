@@ -83,3 +83,12 @@ test('columns for a wide strip, one column elsewhere', () => {
   assert.equal(columnsFor(320, 80, 6), 1);
   assert.equal(columnsFor(1920, 420, 1), 1);
 });
+
+test('one low device fills a big tile: its level and name far bigger, the bar under them', () => {
+  const biggest = (size: [number, number], locale = 'en') => Math.max(...paint(low, demoData(now, locale), size, locale).map((x) => x.size));
+  for (const locale of LOCALES) {
+    assert.ok(biggest([1890, 415], locale) >= 100, locale);
+    assert.ok(biggest([450, 430], locale) >= 90, locale);
+  }
+  assert.ok(biggest([310, 80]) <= 40, 'a small one stays a row');
+});

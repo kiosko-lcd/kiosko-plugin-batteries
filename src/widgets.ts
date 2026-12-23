@@ -128,6 +128,75 @@ function drawRow(g: Graphics, ctx: Ctx, data: BatteryData, d: Device, row: { x: 
   kit.drawTracked(g, kit.truncate(g, name, room, font), x, base, font);
 }
 
+/** Rows this tall are cards: the icon big, and the bar under the name. */
+const CARD_H = 96;
+
+/** The largest size, up to `font.size` and down to `min`, at which every text fits in `maxW`. */
+function fitAll(g: Graphics, ctx: Ctx, texts: string[], maxW: number, font: { size: number; family: string }, min: number): number {
+  const widest = Math.max(1, ...texts.map((t) => ctx.kit.measureTracked(g, t, { ...font, size: 100 })));
+  return Math.max(MIN_PX, Math.round(min), Math.min(font.size, Math.floor((100 * maxW) / widest)));
+}
+
+/**
+ * Devices with room to spare: the icon beside the name and the level, the
+ * bar under them; in a card nearly as tall as wide, the level in the
+ * middle, huge, with the name and the bar under it. All at the same size:
+ * the one that suits `all`, the devices of every column.
+ */
+function drawCards(g: Graphics, ctx: Ctx, data: BatteryData, devices: Device[], rows: { x: number; y: number; w: number; h: number }[], showBar: boolean, all: Device[]): void {
+  const { kit, theme } = ctx;
+  const c = theme.colors;
+  const { w, h: rowH } = rows[0]!;
+  const h = rowH * 0.84;
+  const names = all.map((d) => nameOf(ctx, d));
+  const levels = all.map((d) => levelText(ctx, d));
+  const bold = theme.fonts.sansBold;
+  const sans = theme.fonts.sans;
+  const tall = h > w * 0.42;
+  const anyCharging = all.some((d) => d.charging);
+  const bolt = 0.5; // of the level's size
+  const size = tall ? fitAll(g, ctx, levels, w * (anyCharging ? 0.5 : 0.62), { size: Math.round(Math.min(h * 0.42, w * 0.32)), family: bold }, 0) : Math.round(Math.min(h * 0.36, w / 13));
+  const icon = tall ? size * 1.1 : Math.min(h * 0.7, w * 0.15);
+  const gap = tall ? size * 0.25 : icon * 0.25;
+  const barH = showBar ? clamp(Math.round(h * (tall ? 0.08 : 0.13)), 6, 44) : 0;
+  const levelW = (t: string) => kit.measureTracked(g, t, { size, family: bold });
+  const right = Math.max(...levels.map(levelW)) + (anyCharging ? size * (bolt + 0.2) : 0);
+  const nameRoom = tall ? w : w - icon - gap - right - size * 0.5;
+  const nameMax = tall ? Math.min(h * 0.17, w / 10) : size;
+  const nameSize = fitAll(g, ctx, names, nameRoom, { size: Math.round(nameMax), family: sans }, nameMax * 0.8);
+  devices.forEach((d, i) => {
+    const row = rows[i]!;
+    const level = levelText(ctx, d);
+    const cy = row.y + row.h / 2;
+    const sev = severity(d, data.levelWarn, data.levelAlert);
+    const color = colorOf(ctx, data, d);
+    const nf = { size: nameSize, family: sans, color: sev === 'ok' ? c.ink : color };
+    const lf = { size, family: bold, color };
+    const name = kit.truncate(g, nameOf(ctx, d), nameRoom, nf);
+    const fill = sev === 'ok' ? (d.charging ? c.ok : c.inkDim) : color;
+    const block = size * 0.8 + (tall ? nameSize * 1.5 : 0) + (barH ? barH + size * 0.32 : 0);
+    const base = cy - block / 2 + size * 0.78;
+    const barY = cy + block / 2 - barH;
+    if (tall) {
+      const lw = levelW(level);
+      const total = icon + gap + lw + (d.charging ? size * (bolt + 0.15) : 0);
+      const x = row.x + (w - total) / 2;
+      drawKindIcon(g, d.kind, x, base - size * 0.36 - icon / 2, icon, sev === 'ok' ? c.inkDim : color);
+      kit.drawTracked(g, level, x + icon + gap, base, lf);
+      if (d.charging) drawBolt(g, x + total - size * bolt, base - size * 0.75, size * bolt, size * 0.78, c.ok);
+      kit.drawTracked(g, name, row.x + w / 2, base + nameSize * 1.35, { ...nf, align: 'center' });
+      if (barH) drawBar(g, row.x + w * 0.05, barY, w * 0.9, barH, levelOf(d), fill, c.surfaceEdge);
+      return;
+    }
+    const x = row.x + icon + gap;
+    drawKindIcon(g, d.kind, row.x, cy - icon / 2, icon, sev === 'ok' ? c.inkDim : color);
+    kit.drawTracked(g, level, row.x + w, base, { ...lf, align: 'right' });
+    if (d.charging) drawBolt(g, row.x + w - right, base - size * 0.75, size * bolt, size * 0.78, c.ok);
+    kit.drawTracked(g, name, x, base, nf);
+    if (barH) drawBar(g, x, barY, row.x + w - x, barH, levelOf(d), fill, c.surfaceEdge);
+  });
+}
+
 /** A box too short for a row: the first device (the lowest) on one line, as big as fits. */
 function drawCompact(g: Graphics, ctx: Ctx, data: BatteryData, d: Device): void {
   const { box } = ctx;
@@ -173,7 +242,7 @@ export function columnsFor(w: number, h: number, n: number): number {
   return Math.max(1, Math.min(n, Math.floor(w / 300), Math.round(w / (h * 1.6))));
 }
 
-function drawList(g: Graphics, ctx: Ctx, data: BatteryData, devices: Device[], o: { rows: number; showBar: boolean; maxRow: number }): void {
+function drawList(g: Graphics, ctx: Ctx, data: BatteryData, devices: Device[], o: { rows: number; showBar: boolean; per?: number; all?: Device[] }): void {
   const { box } = ctx;
   if (box.h < 26) return drawCompact(g, ctx, data, devices[0]!);
   const cols = o.rows > 0 ? 1 : columnsFor(box.w, box.h, devices.length);
@@ -183,12 +252,21 @@ function drawList(g: Graphics, ctx: Ctx, data: BatteryData, devices: Device[], o
     const colW = (box.w - gutter * (cols - 1)) / cols;
     for (let i = 0; i < cols; i++) {
       const sub = { ...ctx, box: { x: box.x + i * (colW + gutter), y: box.y, w: colW, h: box.h } };
-      drawList(g, sub, data, devices.slice(i * per, (i + 1) * per), { ...o, rows: 0 });
+      drawList(g, sub, data, devices.slice(i * per, (i + 1) * per), { ...o, rows: 0, per, all: devices });
     }
     return;
   }
   const anyCharging = devices.some((d) => d.charging);
-  const plan = listLayout(box, devices.length, { rows: o.rows }, { sizes: { 'one-line': { min: 20, max: o.maxRow } } });
+  // Rows as tall as the box gives, short of a tower: one or two devices fill a big tile, in its middle.
+  const per = o.rows || o.per || devices.length;
+  const max = Math.max(88, box.w * 0.8);
+  const h = Math.min(box.h, per * max);
+  const y = box.y + (per <= 2 ? (box.h - h) / 2 : 0);
+  const plan = listLayout({ ...box, y, h }, devices.length, { rows: o.rows }, { sizes: { 'one-line': { min: 20, max } }, minRows: per });
+  if (plan.rowH >= CARD_H) {
+    drawCards(g, ctx, data, devices.slice(0, plan.shown), plan.rows, o.showBar, o.all ?? devices);
+    return drawMore(g, ctx, plan, {});
+  }
   const pad = Math.round(plan.rowH * 0.08);
   const bar = o.showBar && barsFit(g, ctx, devices.slice(0, plan.shown), box.w, plan.rowH - pad * 2);
   plan.rows.forEach((row, i) => drawRow(g, ctx, data, devices[i]!, { x: row.x, y: row.y + pad, w: row.w, h: row.h - pad * 2 }, { bar, anyCharging }));
@@ -230,7 +308,7 @@ export const list = defineWidget({
     clipped(g, ctx, () => {
       if (!data) return drawMessage(g, ctx, ctx.t(WAITING));
       if (!data.devices.length) return drawMessage(g, ctx, ctx.t(NONE), { sub: ctx.t(NONE_HINT) });
-      drawList(g, ctx, data, data.devices, { rows: ctx.options.rows, showBar: ctx.options.showBar, maxRow: 88 });
+      drawList(g, ctx, data, data.devices, { rows: ctx.options.rows, showBar: ctx.options.showBar });
     });
   },
   demo,
@@ -272,7 +350,7 @@ export const low = defineWidget({
         const sub = lowest ? ctx.t(L('Lowest: {name} {pct}', 'La más baja: {name} {pct}', 'Am niedrigsten: {name} {pct}', '最低：{name} {pct}', '最低：{name} {pct}')).replace('{name}', nameOf(ctx, lowest)).replace('{pct}', levelText(ctx, lowest)) : undefined;
         return drawMessage(g, ctx, ctx.t(ALL_CHARGED), { check: true, ...(sub ? { sub } : {}) });
       }
-      drawList(g, ctx, data, lows, { rows: ctx.options.rows, showBar: true, maxRow: 88 });
+      drawList(g, ctx, data, lows, { rows: ctx.options.rows, showBar: true });
     });
   },
   demo,
