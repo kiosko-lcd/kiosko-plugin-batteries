@@ -14,7 +14,7 @@ export { list, low } from './widgets.ts';
 export default definePlugin({
   id: 'batteries',
   name: L('Batteries', 'Baterías', 'Akkus', '电池', '電池'),
-  version: '0.1.1',
+  version: '0.1.2',
   description: L(
     'The battery of your gadgets on the panel: Bluetooth headphones, mouse, keyboard, game controller, the laptop and the phone, with a warning before one runs out.',
     'La batería de tus cacharros en el panel: auriculares Bluetooth, ratón, teclado, mando, el portátil y el móvil, con un aviso antes de que uno se quede sin batería.',
